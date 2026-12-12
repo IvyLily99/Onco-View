@@ -57,6 +57,7 @@
       </section>
       <div class="grid">
         <section class="card wide"><h2>Health Conditions</h2><ul id="problems"></ul></section>
+        <section class="card wide"><h2>Key Clinical Measurements</h2><ul id="measurements"></ul></section>
         <section class="card wide"><h2>Clinical Results</h2><ul id="results"></ul></section>
         <section class="card wide"><h2>Medical Imaging</h2><ul id="imaging"></ul></section>
         <section class="card wide"><h2>Diagnostic Reports</h2><ul id="reports"></ul></section>
@@ -116,7 +117,8 @@
         search(client, "Immunization", id),
         search(client, "Observation", id),
         searchDetailed(client, "ImagingStudy", id),
-        searchDetailed(client, "DiagnosticReport", id)
+        searchDetailed(client, "DiagnosticReport", id),
+        loadMeasurements(client, id)
       ]).then(function (rows) {
         summary = {
           patient: rows[0],
@@ -126,7 +128,8 @@
           immunizations: rows[4],
           results: rows[5],
           imaging: rows[6],
-          reports: rows[7]
+          reports: rows[7],
+          measurements: rows[8]
         };
         return summary;
       });
@@ -160,6 +163,45 @@
       });
     }
 
+    function loadMeasurements(client, id) {
+      var specs = [
+        ["Height", ["8302-2"]],
+        ["Blood pressure", ["85354-9", "55284-4"]],
+        ["HDL cholesterol", ["2085-9"]],
+        ["LDL cholesterol", ["13457-7", "18262-6", "2089-1"]]
+      ];
+      return Promise.all(specs.map(function (spec) {
+        return Promise.resolve().then(function () {
+          var codes = spec[1].map(function (code) { return "http://loinc.org|" + code; }).join(",");
+          return client.request("Observation?patient=" + encodeURIComponent(id) + "&code=" + encodeURIComponent(codes) + "&_sort=-date&_count=20");
+        }).then(function (bundle) {
+          if (!bundle || bundle.resourceType !== "Bundle") throw new Error("Unexpected response");
+          var items = (bundle.entry || []).map(function (entry) { return entry.resource; }).filter(function (r) {
+            return r && r.resourceType === "Observation" && r.status !== "entered-in-error" && r.status !== "cancelled" && (r.code && r.code.coding || []).some(function (c) { return c.system === "http://loinc.org" && spec[1].indexOf(c.code) !== -1; });
+          });
+          if (!items.length) return spec[0] + ": No matching records returned";
+          var r = items[0];
+          var value = spec[0] === "Blood pressure" ? pressureValue(r) : quantityText(r.valueQuantity);
+          var date = r.effectiveDateTime || (r.effectivePeriod && r.effectivePeriod.start) || r.issued;
+          return spec[0] + ": " + (value || "Value not recorded") + (date ? " · " + date.slice(0, 10) : "") + (r.status ? " · " + r.status : "");
+        }).catch(function () { return spec[0] + ": Unable to retrieve measurement"; });
+      }));
+    }
+
+    function quantityText(q) {
+      return q && typeof q.value === "number" ? (q.comparator || "") + q.value.toLocaleString("en-US", { maximumFractionDigits: 2, useGrouping: false }) + (q.unit || q.code ? " " + (q.unit || q.code) : "") : "";
+    }
+
+    function pressureValue(r) {
+      function component(code) {
+        return (r.component || []).find(function (c) {
+          return (c.code && c.code.coding || []).some(function (coding) { return coding.system === "http://loinc.org" && coding.code === code; });
+        });
+      }
+      var sys = component("8480-6"), dia = component("8462-4");
+      return "Systolic: " + (quantityText(sys && sys.valueQuantity) || "Not recorded") + "; Diastolic: " + (quantityText(dia && dia.valueQuantity) || "Not recorded");
+    }
+
     function showSummary(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
@@ -175,6 +217,7 @@
       fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
+      fillList("measurements", data.measurements, function (item) { return item; });
       fillDetailed("imaging", data.imaging, imagingLine);
       fillDetailed("reports", data.reports, reportLine);
     }
