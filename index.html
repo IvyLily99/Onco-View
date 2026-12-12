@@ -3,54 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>Onco-View | Patient Health Portal</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f7fa; color: #12304a; font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 64rem; margin: auto; padding: 1.5rem; }
+    header { background: #12304a; color: white; padding: 2rem; border-radius: 1rem; border-bottom: 5px solid #087f8c; }
+    h1 { margin: 0; font-size: 2.2rem; }
+    header p { margin: .3rem 0; }
+    .eyebrow { font-size: .85rem; letter-spacing: .06em; }
+    .card, #signed-out { background: white; border: 1px solid #dce5eb; border-radius: .8rem; padding: 1.25rem; margin-top: 1rem; min-width: 0; overflow-wrap: anywhere; }
+    h2 { font-size: 1.15rem; margin: 0 0 .6rem; color: #12304a; }
+    ul { margin: .2rem 0; padding-left: 1.3rem; }
+    li { padding: .2rem 0; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+    .wide { grid-column: 1 / -1; }
+    a { color: #086775; }
     button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
+    button, .primary { display: inline-block; background: #086775; color: white; border: 0; border-radius: .5rem; padding: .7rem 1rem; text-decoration: none; cursor: pointer; }
+    a:focus-visible, button:focus-visible, textarea:focus-visible { outline: 3px solid #b45b00; outline-offset: 3px; }
+    textarea { width: 100%; min-height: 6rem; padding: .6rem; }
     .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    #qr { display: none; margin-top: 0.75rem; }
+    .muted { color: #475569; }
+    #qr { display: none; margin-top: .75rem; }
+    #qr img, #qr canvas { max-width: 100%; height: auto; }
+    footer { margin-top: 2rem; font-size: .85rem; color: #475569; }
+    @media (max-width: 600px) { main { padding: .8rem; } header { padding: 1.25rem; } .grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>My summary</h1>
+    <header>
+      <p class="eyebrow">PATIENT HEALTH PORTAL</p>
+      <h1>Onco-View</h1>
+      <p>Your Oncology &amp; Imaging Health Portal</p>
+      <p class="eyebrow">Educational prototype · Synthetic patient data only</p>
+    </header>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Sign in with a test patient to review your health summary and share it using a SMART Health Link. Oncology and imaging features are planned for a later version.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
+        <li><a class="primary" href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <section class="card" aria-labelledby="overview-heading">
+        <h2 id="overview-heading">Patient Overview</h2>
+        <p id="identity"></p>
+      </section>
+      <div class="grid">
+        <section class="card wide"><h2>Health Conditions</h2><ul id="problems"></ul></section>
+        <section class="card wide"><h2>Clinical Results</h2><ul id="results"></ul></section>
+        <section class="card"><h2>Medications</h2><ul id="medications"></ul></section>
+        <section class="card"><h2>Allergies</h2><ul id="allergies"></ul></section>
+        <section class="card wide"><h2>Immunization History</h2><ul id="immunizations"></ul></section>
+      </div>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
-
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+      <section class="card">
+        <h2>Share My Health Summary</h2>
+        <p class="muted">Create a SMART Health Link and QR code for your encrypted test patient summary. Anyone with the link may be able to read the summary. Use synthetic data only.</p>
         <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
+        <p id="share-status" class="muted" role="status"></p>
+        <textarea id="share-link" aria-label="Generated SMART Health Link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
       </section>
 
@@ -58,6 +76,7 @@
     </section>
 
     <p id="error" class="error" hidden></p>
+    <footer>Onco-View · SMART on FHIR R4 · Educational prototype, not for clinical use.</footer>
   </main>
   <script>
     var params = new URLSearchParams(location.search);
